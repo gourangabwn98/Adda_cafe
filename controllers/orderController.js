@@ -176,6 +176,16 @@ const scheduleAutoPreparing = (orderId) => {
 // placeOrder (new order) and updateOrderItems (customer modifying a
 // still-"Placed" order both need identical, non-duplicated pricing logic so
 // the two can never silently diverge.
+// Item notes are stored as "*** note ***" so they stand out on every KOT
+// (including the thermal print, which prints item.notes verbatim). Existing
+// surrounding asterisks are stripped first, so re-saving an already-wrapped
+// note (e.g. on order modify) never doubles them.
+const formatKotNote = (raw) => {
+  if (!raw) return undefined;
+  const core = String(raw).replace(/^[\s*]+|[\s*]+$/g, "").slice(0, 200);
+  return core ? `*** ${core} ***` : undefined;
+};
+
 const computeOrderPricing = async (items, type) => {
   const menuItemIds = items.map((i) => i.menuItemId);
   const [menuDocs, restaurant] = await Promise.all([
@@ -194,7 +204,7 @@ const computeOrderPricing = async (items, type) => {
     if (!m.isAvailable) throw new Error(`"${m.name}" is currently not available`);
     return {
       menuItem: m._id, name: m.name, price: m.price, qty: i.qty, category: m.category,
-      notes: i.notes ? String(i.notes).trim().slice(0, 200) : undefined,
+      notes: formatKotNote(i.notes),
     };
   });
   const gstRate       = (restaurant?.gstRate || 0) / 100;
